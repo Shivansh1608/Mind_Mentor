@@ -1,0 +1,16 @@
+{
+  "name": "mindmentor",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "MindMentor - AI-Powered Mental Wellness & Career Mentor Platform",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev": "node scripts/dev.js",
+    "server": "npm --prefix server run dev",
+    "client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "test": "npm --prefix server test && npm --prefix client test",
+    "test:e2e": "node scripts/run-e2e.js"
+  }
+}
