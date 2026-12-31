@@ -12,12 +12,25 @@ export function clearGeminiMock() {
   mockGenerator = null;
 }
 
-function getClient() {
-  if (!env.GEMINI_API_KEY || env.GEMINI_API_KEY === 'your_gemini_api_key_here') {
-    return null;
+function getDirectGeminiKey() {
+  const k = env.GEMINI_API_KEY;
+  if (!k || k === 'your_gemini_api_key_here' || k.startsWith('sk-or-')) {
+    return '';
   }
+  return k;
+}
+
+function getOpenRouterKey() {
+  if (env.OPENROUTER_API_KEY) return env.OPENROUTER_API_KEY;
+  if (env.GEMINI_API_KEY?.startsWith('sk-or-')) return env.GEMINI_API_KEY;
+  return '';
+}
+
+function getClient() {
+  const key = getDirectGeminiKey();
+  if (!key) return null;
   if (!clientInstance) {
-    clientInstance = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+    clientInstance = new GoogleGenAI({ apiKey: key });
   }
   return clientInstance;
 }
@@ -46,13 +59,68 @@ async function withTimeout(promise, timeoutMs) {
   let timer;
   const timeoutPromise = new Promise((_, reject) => {
     timer = setTimeout(() => {
-      const err = new Error(`Gemini request timed out after ${timeoutMs}ms`);
+      const err = new Error(`AI request timed out after ${timeoutMs}ms`);
       err.status = 504;
       reject(err);
     }, timeoutMs);
   });
   try {
     return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callOpenRouter({
+  apiKey,
+  systemInstruction,
+  contents,
+  temperature,
+  maxOutputTokens,
+  responseMimeType,
+  timeoutMs,
+}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const body = {
+      model: env.OPENROUTER_MODEL,
+      messages: [
+        ...(systemInstruction ? [{ role: 'system', content: systemInstruction }] : []),
+        { role: 'user', content: contents },
+      ],
+      temperature,
+      max_tokens: Math.max(Number(maxOutputTokens) || 600, 800),
+      reasoning: { effort: 'minimal' },
+    };
+    if (responseMimeType === 'application/json') {
+      body.response_format = { type: 'json_object' };
+    }
+
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': env.CLIENT_ORIGINS[0] || 'http://localhost:5173',
+        'X-Title': 'MindMentor',
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const err = new Error(`OpenRouter HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+
+    const data = await res.json();
+    const text = data?.choices?.[0]?.message?.content?.trim() || '';
+    if (!text) {
+      return { ok: false, text: null, fallbackReason: 'EMPTY_OPENROUTER_RESPONSE' };
+    }
+    return { ok: true, text, fallbackReason: null };
   } finally {
     clearTimeout(timer);
   }
@@ -72,37 +140,51 @@ export async function generateWithGemini({
   }
 
   const ai = getClient();
-  if (!ai) {
+  const openRouterKey = getOpenRouterKey();
+
+  if (!ai && !openRouterKey) {
     return { ok: false, text: null, fallbackReason: 'GEMINI_API_KEY_NOT_CONFIGURED' };
   }
 
   let lastError = null;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      const config = {
+      if (ai) {
+        const config = {
+          systemInstruction,
+          temperature,
+          maxOutputTokens,
+          safetySettings: DEFAULT_SAFETY_SETTINGS,
+        };
+        if (responseMimeType) {
+          config.responseMimeType = responseMimeType;
+        }
+
+        const response = await withTimeout(
+          ai.models.generateContent({
+            model: env.GEMINI_MODEL,
+            contents,
+            config,
+          }),
+          timeoutMs
+        );
+
+        const text = typeof response?.text === 'string' ? response.text.trim() : '';
+        if (!text) {
+          return { ok: false, text: null, fallbackReason: 'EMPTY_GEMINI_RESPONSE' };
+        }
+        return { ok: true, text, fallbackReason: null };
+      }
+
+      return await callOpenRouter({
+        apiKey: openRouterKey,
         systemInstruction,
+        contents,
         temperature,
         maxOutputTokens,
-        safetySettings: DEFAULT_SAFETY_SETTINGS,
-      };
-      if (responseMimeType) {
-        config.responseMimeType = responseMimeType;
-      }
-
-      const response = await withTimeout(
-        ai.models.generateContent({
-          model: env.GEMINI_MODEL,
-          contents,
-          config,
-        }),
-        timeoutMs
-      );
-
-      const text = typeof response?.text === 'string' ? response.text.trim() : '';
-      if (!text) {
-        return { ok: false, text: null, fallbackReason: 'EMPTY_GEMINI_RESPONSE' };
-      }
-      return { ok: true, text, fallbackReason: null };
+        responseMimeType,
+        timeoutMs,
+      });
     } catch (err) {
       lastError = err;
       if (attempt < maxRetries && isRetryableError(err)) {
@@ -116,7 +198,7 @@ export async function generateWithGemini({
   return {
     ok: false,
     text: null,
-    fallbackReason: lastError?.message ? 'GEMINI_API_ERROR' : 'GEMINI_UNAVAILABLE',
+    fallbackReason: lastError?.message ? 'AI_API_ERROR' : 'AI_UNAVAILABLE',
   };
 }
 

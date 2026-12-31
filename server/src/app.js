@@ -33,10 +33,13 @@ export function createApp() {
   app.use(generalLimiter);
 
   app.get('/api/health', (_req, res) => {
+    const hasGemini = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY !== 'your_gemini_api_key_here');
+    const hasOpenRouter = Boolean(env.OPENROUTER_API_KEY);
     res.json({
       status: 'ok',
       service: 'mindmentor-api',
-      geminiConfigured: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY !== 'your_gemini_api_key_here'),
+      geminiConfigured: hasGemini || hasOpenRouter,
+      provider: hasGemini && !env.GEMINI_API_KEY.startsWith('sk-or-') ? 'gemini' : hasOpenRouter || env.GEMINI_API_KEY.startsWith('sk-or-') ? 'openrouter' : 'fallback',
     });
   });
 

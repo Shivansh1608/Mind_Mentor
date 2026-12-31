@@ -30,6 +30,8 @@ export const env = {
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
   GEMINI_TIMEOUT_MS: Number(process.env.GEMINI_TIMEOUT_MS) || 12000,
+  OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY || '',
+  OPENROUTER_MODEL: process.env.OPENROUTER_MODEL || 'google/gemini-4-hydrogen',
 };
 
 export function assertProductionEnv() {

@@ -41,18 +41,18 @@ const roadmapSchema = z.object({
     .array(
       z.object({
         stageKey: z.enum(['foundation', 'development', 'professional', 'expert']),
-        title: z.string().min(2).max(80),
-        description: z.string().min(5).max(240),
+        title: z.string().min(2).max(100),
+        description: z.string().min(5).max(300),
         tasks: z
           .array(
             z.object({
-              title: z.string().min(3).max(160),
-              resourceLabel: z.string().min(2).max(100),
-              resourceUrl: z.string().max(300).optional().default(''),
+              title: z.string().min(3).max(200),
+              resourceLabel: z.string().nullish().transform((v) => (v && v.trim() ? v.trim().slice(0, 100) : 'Recommended Resource')),
+              resourceUrl: z.string().max(300).nullish().transform((v) => (v ? v.trim() : '')),
             })
           )
-          .min(2)
-          .max(5),
+          .min(1)
+          .max(6),
       })
     )
     .length(4),
@@ -64,7 +64,127 @@ const brainSkillsSchema = z.object({
 
 export function buildFallbackRoadmap(targetRole = 'Full Stack Developer', currentSkills = []) {
   const role = targetRole.trim() || 'Full Stack Developer';
-  const required = ROLE_REQUIRED_SKILLS[role] || ROLE_REQUIRED_SKILLS['Full Stack Developer'];
+  const knownRoleSkills = ROLE_REQUIRED_SKILLS[role];
+
+  if (!knownRoleSkills) {
+    return {
+      usedFallback: true,
+      targetRole: role,
+      stages: [
+        {
+          stageKey: 'foundation',
+          title: 'Foundation',
+          description: `Build core conceptual knowledge and structure your plan for ${role}`,
+          order: 1,
+          tasks: [
+            {
+              taskId: 'foundation-1',
+              title: `Map the official syllabus, core competencies, and timeline for ${role}`,
+              resourceLabel: 'Official Guidelines / Handbook',
+              resourceUrl: '',
+              completed: false,
+            },
+            {
+              taskId: 'foundation-2',
+              title: `Gather foundational reference books, notes, and beginner study guides for ${role}`,
+              resourceLabel: 'Curated Study Notes',
+              resourceUrl: '',
+              completed: false,
+            },
+            {
+              taskId: 'foundation-3',
+              title: 'Set a sustainable 45-minute focused study block with breaks',
+              resourceLabel: 'MindMentor Wellness Habit',
+              resourceUrl: '',
+              completed: false,
+            },
+          ],
+        },
+        {
+          stageKey: 'development',
+          title: 'Development',
+          description: `Deepen subject mastery and practice applied problem-solving for ${role}`,
+          order: 2,
+          tasks: [
+            {
+              taskId: 'development-1',
+              title: `Complete weekly practice sets, case studies, or past papers for ${role}`,
+              resourceLabel: 'Practice & Mock Review',
+              resourceUrl: '',
+              completed: false,
+            },
+            {
+              taskId: 'development-2',
+              title: 'Track weak topics in a revision log and review them every Sunday',
+              resourceLabel: 'Active Recall Log',
+              resourceUrl: '',
+              completed: false,
+            },
+            {
+              taskId: 'development-3',
+              title: 'Seek structured feedback from a mentor, teacher, or peer group',
+              resourceLabel: 'Peer & Mentor Review',
+              resourceUrl: '',
+              completed: false,
+            },
+          ],
+        },
+        {
+          stageKey: 'professional',
+          title: 'Professional',
+          description: `Build readiness through timed simulations and real-world preparation for ${role}`,
+          order: 3,
+          tasks: [
+            {
+              taskId: 'professional-1',
+              title: `Complete full-length timed mock assessments or real-world simulations for ${role}`,
+              resourceLabel: 'Timed Mock Practice',
+              resourceUrl: '',
+              completed: false,
+            },
+            {
+              taskId: 'professional-2',
+              title: 'Practice 3 structured mock interviews or oral evaluations',
+              resourceLabel: 'Interview Readiness',
+              resourceUrl: '',
+              completed: false,
+            },
+            {
+              taskId: 'professional-3',
+              title: 'Protect sleep and burnout recovery routines during high-intensity prep',
+              resourceLabel: 'MindMentor Self-Check',
+              resourceUrl: '',
+              completed: false,
+            },
+          ],
+        },
+        {
+          stageKey: 'expert',
+          title: 'Expert',
+          description: `Refine mastery, consistency, and leadership for ${role}`,
+          order: 4,
+          tasks: [
+            {
+              taskId: 'expert-1',
+              title: `Synthesize high-yield revision notes and decision frameworks for ${role}`,
+              resourceLabel: 'Master Revision Sheet',
+              resourceUrl: '',
+              completed: false,
+            },
+            {
+              taskId: 'expert-2',
+              title: 'Mentor a junior peer or share lessons learned with your community',
+              resourceLabel: 'Peer Mentorship',
+              resourceUrl: '',
+              completed: false,
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  const required = knownRoleSkills;
   const skillSet = new Set(currentSkills.map((s) => s.toLowerCase()));
   const missing = required.filter((r) => !skillSet.has(r.toLowerCase()));
   const focusA = missing[0] || required[0];
@@ -215,7 +335,9 @@ Rules:
     systemInstruction,
     contents: JSON.stringify(contextPayload),
     temperature: 0.4,
-    maxOutputTokens: 1400,
+    maxOutputTokens: 1600,
+    timeoutMs: 25000,
+    maxRetries: 1,
   });
 
   if (!aiRes.ok || !aiRes.data) {

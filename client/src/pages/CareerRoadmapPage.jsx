@@ -78,6 +78,12 @@ export default function CareerRoadmapPage() {
             {t('roadmap.title')}
           </h1>
           <p className="text-sm text-slate-500">{t('roadmap.subtitle')}</p>
+          {roadmap?.targetRole && (
+            <div className="inline-flex items-center gap-2 rounded-full bg-indigo-50 border border-indigo-100 px-3.5 py-1 text-xs font-semibold text-indigo-700">
+              <span>{t('roadmap.targetRoleLabel')}: {roadmap.targetRole}</span>
+              {roadmap.usedFallback && <span className="text-amber-600">· Starter Template</span>}
+            </div>
+          )}
         </div>
 
         {/* Target Role Personalization Form */}
