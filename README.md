@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # MindMentor — Think · Heal · Grow
 
 MindMentor is a full-stack, non-diagnostic AI-powered mental wellness and career mentorship web application built with **React + Vite + Tailwind CSS**, **Node.js + Express**, **MongoDB**, **JWT authentication**, and the **Google Gemini API**.
@@ -76,3 +77,7 @@ npm run dev
 | `npm test` | Run backend Vitest + Supertest suite (`BB-1`..`BB-9`, `WB-1`..`WB-7`) |
 | `npm --prefix client test` | Run frontend i18n translation parity test |
 | `npm run test:e2e` | Run Playwright end-to-end smoke test |
+=======
+# Mind_Mentor
+Depresion Detection
+>>>>>>> 27977dddba08037ee21441b48f40874859c065d1
